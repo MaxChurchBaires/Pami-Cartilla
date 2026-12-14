@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cartilla PAMI cerca</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* VOICE: calm, clear, generous — for older adults and the people who help them.
+   IDEA: the neighbourhood map at a health centre's front desk, now for the whole country.
+   PICTURE: the national map (IGN) with dots for each place; a coral "you are here" ring.
+   COLOUR and TYPE: white ground, deep teal ink, coral origin; Atkinson Hyperlegible (made for low vision).
+   LAYOUT: controls + list on the left, map sticky on the right; on phones map first, then controls. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1a1c);--ink:light-dark(#0d2a2e,#e6f1f0);--soft:light-dark(#4d6467,#a3b9b8);--line:light-dark(#d3e0df,#284043);--card:light-dark(#f4f8f7,#16262a);--teal:light-dark(#0b6b6f,#3fb7b0);--teal-f:light-dark(#d7ecea,#1c3a3d);--coral:#e8553e;--focus:light-dark(#1d4ed8,#93b4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+a{color:var(--teal)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{padding:20px max(4vw,16px) 14px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
+header h1{font-size:clamp(26px,3.4vw,38px)}
+header p{margin:0;color:var(--soft);font-size:15px}
+.tag{display:inline-block;font-size:13px;padding:2px 10px;border-radius:99px;background:var(--teal-f);color:var(--teal);font-weight:700;vertical-align:middle}
+.wrap{display:grid;grid-template-columns:minmax(0,460px) minmax(0,1fr);min-height:calc(100vh - 90px)}
+.side{padding:18px max(2vw,16px) 40px;border-right:1px solid var(--line)}
+.mapbox{position:sticky;top:0;height:100vh}
+#map{position:absolute;inset:0;background:light-dark(#eef4f3,#132124)}
+fieldset{border:0;padding:0;margin:0 0 18px}
+legend,label.lb{font-weight:700;font-size:18px;margin-bottom:6px;display:block;padding:0}
+.row{display:flex;gap:8px}.row input{flex:1;width:auto}
+input[type=text],input[type=search],select{width:100%;min-height:48px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);font-size:17px}
+input:focus,select:focus{border-color:var(--teal)}
+.btn{min-height:48px;padding:10px 16px;border-radius:10px;border:2px solid var(--teal);background:var(--teal);color:#fff;font-weight:700;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center}
+.btn.ghost{background:transparent;color:var(--teal)}
+.hint{font-size:15px;color:var(--soft);margin:8px 0 0}
+.msg{font-size:15px;margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--card)}
+.msg:empty{display:none}.msg.err{background:light-dark(#fdecea,#3a1d19)}
+.opts{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.opts button{text-align:left;min-height:44px;padding:8px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:8px 14px;border-radius:99px;border:2px solid var(--line);background:var(--bg);cursor:pointer;font-weight:700}
+.chip[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+.chip:disabled{opacity:.45;cursor:not-allowed}
+.here{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;background:light-dark(#fde9e5,#3a221d);font-size:15px;margin-top:8px}
+.here[hidden]{display:none}
+.dot{flex:none;width:14px;height:14px;border-radius:50%;background:var(--coral);box-shadow:0 0 0 4px rgba(232,85,62,.25)}
+.here button{margin-left:auto;background:none;border:0;color:var(--teal);font-weight:700;cursor:pointer;min-height:44px;text-decoration:underline}
+.count{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-top:2px solid var(--ink);padding-top:12px;margin-top:6px}
+.count h2{font-size:22px}.count span{font-size:15px;color:var(--soft)}
+ol{list-style:none;padding:0;margin:12px 0 0;display:flex;flex-direction:column;gap:10px}
+.card{background:var(--card);border:2px solid transparent;border-radius:14px;padding:14px 16px}
+.card.on{border-color:var(--teal)}
+.card h3{font-size:19px;display:flex;gap:10px;justify-content:space-between;align-items:baseline}
+.km{flex:none;font-size:15px;font-weight:700;color:var(--coral);white-space:nowrap}
+.sub{font-size:15px;color:var(--soft);margin:2px 0 6px}
+.card p{margin:3px 0;overflow-wrap:anywhere}
+.stags{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.stag{font-size:13px;font-weight:700;padding:1px 9px;border-radius:99px;background:var(--teal-f);color:var(--teal)}
+.stag.sel{background:var(--teal);color:#fff}
+.aprox{font-size:14px;color:light-dark(#8a4b00,#f0b36a)}
+.card .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.card .acts .btn{min-height:44px;padding:8px 14px;font-size:15px}
+.empty{padding:20px;border-radius:14px;background:var(--card);text-align:center}
+.more{margin-top:12px;width:100%;justify-content:center}
+.loading{opacity:.55;transition:opacity .2s}
+footer{font-size:14px;color:var(--soft);margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+footer p{margin:0 0 8px}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}.mapbox{position:relative;height:52vh;order:-1}.side{border-right:0}}
+.leaflet-container{font:inherit}
+.leaflet-popup-content{font-size:15px;line-height:1.4;margin:12px 14px;max-height:260px;overflow:auto}
+.pop b{display:block}.pop ul{padding-left:18px;margin:6px 0 0}.pop li{margin-bottom:6px}
+.marker-cluster{border-radius:20px;background-clip:padding-box}
+.marker-cluster div{width:30px;height:30px;margin:5px 0 0 5px;text-align:center;border-radius:15px;font:700 13px/30px "Atkinson Hyperlegible",system-ui,sans-serif}
+.marker-cluster-small,.marker-cluster-medium,.marker-cluster-large{background:rgba(11,107,111,.25)}
+.marker-cluster-small div,.marker-cluster-medium div,.marker-cluster-large div{background:#0b6b6f;color:#fff}
+</style>
+</head>
+<body>
+<header>
+  <h1>Cartilla PAMI cerca de tu casa</h1>
+  <p><span class="tag">Prototipo no oficial</span> <span id="metaTxt">Cargando…</span></p>
+</header>
+<div class="wrap">
+<section class="side" aria-label="Búsqueda">
+  <form id="f" autocomplete="off">
+    <fieldset>
+      <label class="lb" for="prov">1. Provincia</label>
+      <select id="prov"></select>
+    </fieldset>
+    <fieldset>
+      <label class="lb" for="srv">2. ¿Qué servicio buscás?</label>
+      <select id="srv"></select>
+    </fieldset>
+    <fieldset>
+      <legend>3. ¿Desde dónde?</legend>
+      <div class="row">
+        <input id="addr" type="text" placeholder="Calle y altura" aria-label="Tu dirección">
+        <button class="btn" type="submit">Buscar</button>
+      </div>
+      <p class="hint">Escribí calle y altura, o <b>tocá el mapa</b> donde vivís. <button type="button" id="gps" class="chip" style="min-height:36px;padding:4px 12px;margin-top:6px">Usar mi ubicación</button></p>
+      <div id="msg" class="msg" role="status" aria-live="polite"></div>
+      <div id="opts" class="opts"></div>
+      <div id="here" class="here" hidden><span class="dot"></span><span id="hereTxt"></span><button type="button" id="clr">Quitar</button></div>
+    </fieldset>
+    <fieldset>
+      <legend>4. ¿Hasta qué distancia?</legend>
+      <div class="chips" id="dist"></div>
+      <p class="hint" id="distHint">Elegí primero desde dónde buscar.</p>
+    </fieldset>
+    <fieldset>
+      <label class="lb" for="zona" id="zonaLb">5. Barrio</label>
+      <select id="zona"></select>
+    </fieldset>
+    <fieldset>
+      <label class="lb" for="q">6. Nombre (opcional)</label>
+      <input id="q" type="search" placeholder="Apellido, nombre o centro">
+    </fieldset>
+  </form>
+  <div class="count"><h2 id="cnt">—</h2><span id="sortTxt"></span></div>
+  <ol id="list"></ol>
+  <button class="btn ghost more" id="more" hidden>Ver más</button>
+  <footer>
+    <p><b>De dónde salen los datos.</b> Cartilla pública de PAMI (<span id="fecha">fecha de descarga desconocida</span>). Cada dirección se ubicó en el mapa con el normalizador de la Ciudad (USIG) en CABA y con la API Georef del Estado nacional en el resto del país. Cuando la dirección no se encontró, el punto marca el centro de la localidad y la tarjeta lo avisa.</p>
+    <p>La distancia es en línea recta. Antes de ir, confirmá datos y turnos con el prestador o con PAMI al 138. Este es un prototipo independiente: no es un servicio de PAMI.</p>
+  </footer>
+</section>
+<div class="mapbox"><div id="map" role="region" aria-label="Mapa de prestadores"></div></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
+<script>
+{
+const API=(new URLSearchParams(location.search).get('api')||'').replace(/\/$/,'');
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=m=>m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(m<10000?1:0).replace('.',',')+' km';
+const RADII=[[500,'500 m'],[1000,'1 km'],[2000,'2 km'],[5000,'5 km'],[20000,'20 km'],[0,'Sin límite']];
+const CABA=1, PAGE=30;
+const st={prov:CABA,srv:'',zona:'',q:'',o:null,oTxt:'',r:0,page:1,total:0,sel:null};
+let mem={};try{mem=JSON.parse(localStorage.getItem('cartillaPami2')||'{}')}catch(e){}
+if(mem.prov)st.prov=mem.prov;if(mem.srv)st.srv=mem.srv;
+const origins=mem.origins||{};
+function save(){origins[st.prov]=st.o?{o:st.o,t:st.oTxt,r:st.r}:null;try{localStorage.setItem('cartillaPami2',JSON.stringify({prov:st.prov,srv:st.srv,origins}))}catch(e){}}
+function loadOrigin(){const x=origins[st.prov];st.o=x?x.o:null;st.oTxt=x?x.t:'';st.r=x?x.r:0}
+
+async function api(path,params,signal){const u=new URL(API+path,location.href);
+  Object.entries(params||{}).forEach(([k,v])=>{if(v!==''&&v!=null)u.searchParams.set(k,v)});
+  const r=await fetch(u,{signal});if(!r.ok){let m='Error '+r.status;try{m=(await r.json()).detail||m}catch(e){}throw new Error(m)}return r.json()}
+
+/* ---------- mapa ---------- */
+const map=L.map('map',{preferCanvas:true,minZoom:4,maxZoom:18}).setView([-38.4,-63.6],4);
+const dark=matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.theme!=='light'||document.documentElement.dataset.theme==='dark';
+L.tileLayer('https://wms.ign.gob.ar/geoserver/gwc/service/tms/1.0.0/'+(dark?'argenmap_oscuro':'capabaseargenmap')+'@EPSG%3A3857@png/{z}/{x}/{y}.png',
+  {tms:true,maxZoom:18,referrerPolicy:'no-referrer',attribution:'<a href="https://www.ign.gob.ar/AreaServicios/Argenmap/Introduccion">Argenmap · IGN</a>'}).addTo(map);
+const cluster=L.markerClusterGroup({chunkedLoading:true,showCoverageOnHover:false,disableClusteringAtZoom:16,maxClusterRadius:45}).addTo(map);
+let oMark=null,oCirc=null;
+function drawOrigin(){[oMark,oCirc].forEach(l=>l&&map.removeLayer(l));oMark=oCirc=null;if(!st.o)return;
+  oMark=L.circleMarker(st.o,{radius:10,weight:4,color:'#fff',fillColor:'#e8553e',fillOpacity:1}).addTo(map).bindTooltip('Desde acá');
+  if(st.r)oCirc=L.circle(st.o,{radius:st.r,color:'#e8553e',weight:2,fillOpacity:.05,dashArray:'6 6',interactive:false}).addTo(map)}
+map.on('click',e=>{setOrigin([e.latlng.lat,e.latlng.lng],'Punto marcado en el mapa');if(!st.r)st.r=2000;save();refresh(true)});
+
+/* ---------- selects ---------- */
+async function loadProvincias(){const ps=await api('/api/provincias');
+  $('prov').innerHTML=ps.map(p=>`<option value="${p.id}"${p.lugares?'':' disabled'}>${esc(p.nombre)}${p.lugares?` (${p.lugares.toLocaleString('es-AR')})`:' — sin datos'}</option>`).join('');
+  if(!ps.some(p=>p.id==st.prov&&p.lugares)){const f=ps.find(p=>p.lugares);if(f)st.prov=f.id}
+  $('prov').value=st.prov}
+async function loadServicios(){const cats=await api('/api/servicios',{provincia:st.prov});
+  const all=cats.flatMap(c=>c.servicios);
+  $('srv').innerHTML='<option value="">Todos los servicios</option>'+cats.map(c=>
+    `<optgroup label="${esc(c.nombre)}">${c.servicios.length>1?`<option value="c${c.id}">Todo ${esc(c.nombre.toLowerCase())}</option>`:''}${c.servicios.map(s=>`<option value="${s.id}">${esc(s.nombre)} (${s.lugares})</option>`).join('')}</optgroup>`).join('');
+  if(st.srv&&![...$('srv').options].some(o=>o.value===String(st.srv)))st.srv='';
+  $('srv').value=st.srv}
+function srvParams(){const v=String(st.srv);return v.startsWith('c')?{categoria:v.slice(1)}:{servicio:v}}
+async function loadZonas(){const z=await api('/api/zonas',{provincia:st.prov,...srvParams()});
+  $('zonaLb').textContent='5. '+(st.prov==CABA?'Barrio':'Partido o departamento');
+  $('zona').innerHTML=`<option value="">${st.prov==CABA?'Todos los barrios':'Todos'}</option>`+z.zonas.map(x=>`<option value="${esc(x.nombre)}">${esc(x.nombre)} (${x.lugares})</option>`).join('');
+  if(st.zona&&!z.zonas.some(x=>x.nombre===st.zona))st.zona='';$('zona').value=st.zona}
+$('dist').innerHTML=RADII.map(([v,t])=>`<button type="button" class="chip" data-r="${v}" aria-pressed="false">${t}</button>`).join('');
+
+/* ---------- lista y puntos ---------- */
+function filtros(){const p={provincia:st.prov,...srvParams(),zona:st.zona,q:st.q};
+  if(st.o){p.lat=st.o[0].toFixed(6);p.lng=st.o[1].toFixed(6);if(st.r)p.radio=st.r}return p}
+const EMPRESA=/\b(s\.?\s?a\.?|s\.?r\.?l\.?|s\.?e\.?|sas|ute|asociaci[oó]n|mutual|sociedad|facturaci[oó]n|grupo|gerenciamiento|fundaci[oó]n soberan)\b/i;
+function titulos(d){return d.alias&&EMPRESA.test(d.nombre)?[d.alias,d.nombre]:[d.nombre,d.alias]}
+function card(d){const sel=String(st.srv);const [t1,t2]=titulos(d);
+  const tags=d.servicios.slice(0,4).map(s=>`<span class="stag${String(s.id)===sel?' sel':''}">${esc(s.nombre)}</span>`).join('')+(d.servicios.length>4?`<span class="stag">+${d.servicios.length-4} más</span>`:'');
+  const zona=[d.zona,d.localidad&&st.prov!=CABA?d.localidad.split(',')[0]:''].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(' · ');
+  const ub=d.precision==='localidad'?'<p class="aprox">Ubicación aproximada: el punto marca el centro de la localidad.</p>':d.precision==='direccion'?'':'<p class="aprox">Sin ubicación en el mapa.</p>';
+  const dst=d.distancia!=null?`<span class="km">${d.precision==='localidad'?'≈ ':''}${fmt(d.distancia)}</span>`:'';
+  const dir=esc(d.direccion)+(d.piso?', '+esc(d.piso):'');
+  const go=`<a class="btn ghost" href="https://www.google.com/maps/dir/?api=1&destination=${d.precision==='direccion'?d.lat+','+d.lng:encodeURIComponent(d.direccion+', '+(d.localidad||''))}${st.o?`&origin=${st.o[0]},${st.o[1]}`:''}" target="_blank" rel="noopener">Cómo llegar</a>`;
+  const key=d.lat!=null?d.lat.toFixed(6)+','+d.lng.toFixed(6):'';
+  return `<li class="card${key&&key===st.sel?' on':''}" data-k="${key}"><h3><span>${esc(t1)}</span>${dst}</h3>
+  <div class="sub">${t2?esc(t2)+' · ':''}${esc(zona)}</div><div class="stags">${tags}</div>
+  <p><b>Dirección</b> ${dir}</p>${ub}${d.telefono?`<p><b>Tel.</b> <a href="tel:${esc(d.telefono.replace(/[^\d+]/g,'').slice(0,13))}">${esc(d.telefono)}</a></p>`:''}${d.email?`<p><b>Correo</b> ${esc(d.email)}</p>`:''}
+  <div class="acts">${key?'<button type="button" class="btn ghost see">Ver en el mapa</button>':''}${go}</div></li>`}
+let ctl=null,ptsCtl=null;
+async function loadList(append){if(ctl)ctl.abort();ctl=new AbortController();
+  if(!append){st.page=1;$('list').classList.add('loading')}
+  try{const r=await api('/api/prestadores',{...filtros(),pagina:st.page,por_pagina:PAGE},ctl.signal);
+    st.total=r.total;
+    $('cnt').textContent=r.total?`${r.total.toLocaleString('es-AR')} ${r.total===1?'lugar':'lugares'}`:'Sin resultados';
+    $('sortTxt').textContent=st.o?'Más cerca primero':'Orden alfabético';
+    const html=r.items.map(card).join('');
+    if(append)$('list').insertAdjacentHTML('beforeend',html);
+    else $('list').innerHTML=html||`<li class="empty">No hay prestadores con esos filtros.${st.r?' Probá con una distancia mayor.':''}</li>`;
+    const resto=r.total-st.page*PAGE;$('more').hidden=resto<=0;$('more').textContent=`Ver más (${resto.toLocaleString('es-AR')} restantes)`;
+  }catch(e){if(e.name!=='AbortError'){$('list').innerHTML=`<li class="empty">No se pudo cargar la lista: ${esc(e.message)}</li>`}}
+  finally{$('list').classList.remove('loading')}}
+async function loadPoints(fit){if(ptsCtl)ptsCtl.abort();ptsCtl=new AbortController();
+  try{const pts=await api('/api/puntos',filtros(),ptsCtl.signal);cluster.clearLayers();
+    const layers=pts.map(([la,ln,n,id,p])=>{const m=L.circleMarker([la,ln],{radius:n>1?8:6,weight:2,color:p==='localidad'?'#0b6b6f':'#fff',fillColor:p==='localidad'?'#fff':'#0b6b6f',fillOpacity:.95});
+      m.on('click',()=>openPoint(m,la,ln));return m});
+    cluster.addLayers(layers);drawOrigin();
+    if(fit){if(st.o&&st.r)map.fitBounds(L.latLng(st.o).toBounds(st.r*2.2),{maxZoom:16});
+      else if(layers.length)map.fitBounds(cluster.getBounds(),{padding:[20,20],maxZoom:15})}
+  }catch(e){if(e.name!=='AbortError')console.warn(e)}}
+async function openPoint(m,la,ln){st.sel=la.toFixed(6)+','+ln.toFixed(6);
+  document.querySelectorAll('#list .card').forEach(c=>c.classList.toggle('on',c.dataset.k===st.sel));
+  m.bindPopup('Cargando…').openPopup();
+  try{const arr=await api('/api/en-punto',{lat:la,lng:ln,provincia:st.prov,...srvParams()});
+    m.setPopupContent(`<div class="pop"><b>${esc(arr[0]?.direccion||'')}</b>${esc(arr[0]?.zona||'')}${arr[0]?.precision==='localidad'?'<br><i>Ubicación aproximada</i>':''}<ul>${arr.map(d=>`<li><b>${esc(titulos(d)[0])}</b>${esc(d.servicios.map(s=>s.nombre).slice(0,3).join(', '))}${d.telefono?' · '+esc(d.telefono):''}</li>`).join('')}</ul></div>`)}
+  catch(e){m.setPopupContent('No se pudo cargar.')}}
+function ui(){document.querySelectorAll('#dist .chip').forEach(b=>{b.disabled=!st.o;b.setAttribute('aria-pressed',String(!!st.o&&+b.dataset.r===st.r))});
+  $('distHint').textContent=st.o?'Distancia en línea recta desde el punto marcado.':'Elegí primero desde dónde buscar.';
+  $('here').hidden=!st.o;$('hereTxt').textContent=st.oTxt}
+function refresh(fit){ui();loadList(false);loadPoints(fit)}
+function setOrigin(ll,txt){st.o=ll;st.oTxt=txt;$('opts').innerHTML='';say('')}
+function say(t,err){$('msg').textContent=t;$('msg').className='msg'+(err?' err':'')}
+
+/* ---------- eventos ---------- */
+let cand=[];
+$('f').addEventListener('submit',async e=>{e.preventDefault();const v=$('addr').value.trim();if(v.length<3)return;
+  say('Buscando la dirección…');$('opts').innerHTML='';
+  try{const r=await api('/api/geocodificar',{direccion:v,provincia:st.prov});cand=r.candidatos;
+    if(r.falta_altura){say(`Falta la altura. Escribí, por ejemplo, “${r.falta_altura.toLowerCase()} 1200”.`,true);return}
+    if(!cand.length){say('No encontramos esa dirección en '+$('prov').selectedOptions[0].text.replace(/ \(.*$/,'')+'. Revisá cómo está escrita o tocá el mapa.',true);return}
+    if(cand.length===1)return pick(0);
+    say('¿Cuál de estas es?');$('opts').innerHTML=cand.map((x,i)=>`<button type="button" data-i="${i}">${esc(x.direccion)}</button>`).join('');
+  }catch(err){say(err.message,true)}});
+function pick(i){const x=cand[i];setOrigin([x.lat,x.lng],x.direccion);if(!st.r)st.r=2000;save();refresh(true)}
+$('opts').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)pick(+b.dataset.i)});
+$('gps').addEventListener('click',()=>{if(!navigator.geolocation){say('Este navegador no permite compartir la ubicación. Tocá el mapa donde estás.',true);return}
+  say('Pidiendo tu ubicación…');
+  navigator.geolocation.getCurrentPosition(p=>{setOrigin([p.coords.latitude,p.coords.longitude],'Tu ubicación actual');if(!st.r)st.r=2000;save();refresh(true)},
+    ()=>say('No se pudo obtener tu ubicación. Tocá el mapa donde estás o escribí tu dirección.',true),{timeout:10000})});
+$('clr').addEventListener('click',()=>{st.o=null;st.oTxt='';st.r=0;save();refresh(true)});
+$('dist').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b||!st.o)return;st.r=+b.dataset.r;save();refresh(true)});
+$('prov').addEventListener('change',async e=>{st.prov=+e.target.value;st.zona='';st.sel=null;loadOrigin();save();
+  await loadServicios();await loadZonas();refresh(true)});
+$('srv').addEventListener('change',async e=>{st.srv=e.target.value;save();await loadZonas();refresh(false)});
+$('zona').addEventListener('change',e=>{st.zona=e.target.value;refresh(true)});
+let tq;$('q').addEventListener('input',e=>{clearTimeout(tq);tq=setTimeout(()=>{st.q=e.target.value;refresh(false)},250)});
+$('more').addEventListener('click',()=>{st.page++;loadList(true)});
+$('list').addEventListener('click',e=>{const b=e.target.closest('.see');if(!b)return;const k=b.closest('.card').dataset.k;if(!k)return;
+  const [la,ln]=k.split(',').map(Number);map.setView([la,ln],17);
+  setTimeout(()=>{let hit=null;cluster.eachLayer(l=>{const p=l.getLatLng();if(!hit&&p.lat.toFixed(6)+','+p.lng.toFixed(6)===k)hit=l});
+    if(hit)cluster.zoomToShowLayer(hit,()=>openPoint(hit,la,ln))},300);
+  if(matchMedia('(max-width:820px)').matches)$('map').scrollIntoView({behavior:'smooth',block:'start'})});
+
+/* ---------- inicio ---------- */
+(async()=>{try{const m=await api('/api/meta');
+    const f=m.descarga?new Date(m.descarga.slice(0,16)).toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'}):'';
+    $('metaTxt').textContent=`${m.lugares.toLocaleString('es-AR')} lugares de atención · ${m.servicios} servicios`;
+    if(f&&f!=='Invalid Date')$('fecha').textContent='descargada el '+f;
+    await loadProvincias();loadOrigin();await loadServicios();await loadZonas();refresh(true)}
+  catch(e){$('metaTxt').textContent='No se pudo conectar con el servidor.';$('list').innerHTML=`<li class="empty">No se pudo conectar con el servidor (${esc(e.message)}). ¿Está corriendo <code>python -m cartilla.servidor</code>?</li>`}})();
+}
+</script>
+</body>
+</html>
